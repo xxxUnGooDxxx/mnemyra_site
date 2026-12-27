@@ -33,6 +33,7 @@ function createDemoModel(date = new Date()) {
     {id:'t2',client:'c1',title:'Обсудить проект',date:today,time:'13:30',note:'Уточнить ожидания и сроки.',done:false},
     {id:'t3',client:'c3',title:'Позвонить клиенту',date:today,time:'15:30',note:'',done:false},
     {id:'t4',client:'c4',title:'Уточнить детали',date:today,time:'17:00',note:'',done:false},
+    {id:'t7',client:null,title:'Купить материалы',date:today,time:'18:00',note:'Личное дело',done:false},
     {id:'t5',client:'c1',title:'Напомнить о встрече',date:shift(today,1),time:'09:30',note:'',done:false},
     {id:'t6',client:'c2',title:'Предложить повтор услуги',date:shift(today,3),time:'11:00',note:'',done:false}
   ];
@@ -70,11 +71,17 @@ function createDemoModel(date = new Date()) {
     return saved;
   }
   function saveTask(raw) {
-    if(!clientById(raw.client)) throw new Error('Выберите клиента.');
+    const personal=raw.scope==='personal';
+    if(!personal&&!clientById(raw.client)) throw new Error('Выберите клиента.');
+    const mode=personal?'off':(raw.smsMode||'off');
+    if(!['off','manual','auto'].includes(mode)) throw new Error('Выберите способ напоминания.');
+    if(mode!=='off'&&(!validDate(raw.smsDate)||!validTime(raw.smsTime))) throw new Error('Укажите дату и время SMS.');
+    if(mode!=='off'&&(raw.smsDate+'T'+raw.smsTime>raw.date+'T'+raw.time)) throw new Error('Напоминание должно быть до дела.');
+    const sms=mode==='off'?null:{mode,date:raw.smsDate,time:raw.smsTime,text:notEmpty(raw.smsText,'Введите текст SMS — до 240 символов.',240),result:null};
     const prior=raw.id?taskById(raw.id):null;
     if(raw.id&&!prior)throw new Error('Дело не найдено.');
     if(!validDate(raw.date)||!validTime(raw.time))throw new Error('Укажите корректные дату и время.');
-    const saved={id:prior?.id||id('t'),client:raw.client,title:notEmpty(raw.title,'Введите название дела — до 100 символов.',100),date:raw.date,time:raw.time,note:optional(raw.note,240),done:prior?.done||false};
+    const saved={id:prior?.id||id('t'),client:personal?null:raw.client,sms,title:notEmpty(raw.title,'Введите название дела — до 100 символов.',100),date:raw.date,time:raw.time,note:optional(raw.note,240),done:prior?.done||false};
     if(prior)Object.assign(prior,saved);else tasks.push(saved);
     return saved;
   }
@@ -111,13 +118,19 @@ function createDemoModel(date = new Date()) {
     for(let i=serviceHistory.length-1;i>=0;i--)if(serviceHistory[i].client===key)serviceHistory.splice(i,1);
     return true;
   }
+  function simulateSms(key,failed=false) {
+    const t=taskById(key);
+    if(!t?.client||!t.sms)throw new Error('У дела нет SMS-напоминания.');
+    t.sms.result=failed?'error':'success';
+    return t.sms.result;
+  }
   function toggleTask(key) {
     const t=taskById(key);
     if(!t)return null;
     t.done=!t.done;
     return t;
   }
-  return {today,clients,tasks,prices,serviceHistory,localDate,dateObject,shift,monthShift,weekStart,clientById,taskById,serviceById,allTasks,queue,overdue,focus,saveClient,saveTask,saveService,savePrice,deleteClient,deleteTask:k=>remove(tasks,k),deleteService:k=>remove(serviceHistory,k),deletePrice:k=>remove(prices,k),toggleTask};
+  return {today,clients,tasks,prices,serviceHistory,localDate,dateObject,shift,monthShift,weekStart,clientById,taskById,serviceById,allTasks,queue,overdue,focus,saveClient,saveTask,saveService,savePrice,deleteClient,simulateSms,deleteTask:k=>remove(tasks,k),deleteService:k=>remove(serviceHistory,k),deletePrice:k=>remove(prices,k),toggleTask};
 }
 
 (function demoUI(createDemoModel,icons) {
@@ -149,11 +162,11 @@ function createDemoModel(date = new Date()) {
   }
   function taskRow(t,showDate=false) {
     const c=m.clientById(t.client);
-    if(!c)return '';
-    return `<button type="button" class="d-task-row ${t.done?'is-done':''}" data-action="task-detail" data-id="${h(t.id)}" aria-label="${h(t.title+' · '+c.name+' · '+dayName(t.date)+' '+t.time+(t.done?' · выполнено':''))}">
+    const who=c?.name||'Для себя';
+    return `<button type="button" class="d-task-row ${t.done?'is-done':''}" data-action="task-detail" data-id="${h(t.id)}" aria-label="${h(t.title+' · '+who+' · '+dayName(t.date)+' '+t.time+(t.done?' · выполнено':''))}">
       <span class="d-task-time">${h(t.time)}${showDate&&t.date!==m.today?`<small>${h(dayName(t.date))}</small>`:''}</span>
       <i class="d-timeline-dot" aria-hidden="true"></i>
-      <span class="d-task-copy"><strong>${h(t.title)}${t.done?' ✓':''}</strong><span>${avatar(c)}${h(c.name)}</span></span>
+      <span class="d-task-copy"><strong>${h(t.title)}${t.done?' ✓':''}</strong><span>${c?avatar(c):icon('person')}${h(who)}</span></span>
     </button>`;
   }
   function taskList(rows,compact=false,showDate=false) {
@@ -169,7 +182,7 @@ function createDemoModel(date = new Date()) {
           <span class="d-focus-top">${icon('clock')} Ближайшее дело <span aria-hidden="true">↗</span></span>
           <strong class="d-focus-time">${h(focus.time)}</strong>
           ${focus.date!==m.today?`<span class="d-focus-date">${h(dayName(focus.date))}</span>`:''}
-          <span class="d-focus-title">${h(focus.title)}</span><span class="d-focus-client">${h(c?.name)}</span>
+          <span class="d-focus-title">${h(focus.title)}</span><span class="d-focus-client">${h(c?.name||'Для себя')}</span>
         </button>
         <div class="d-focus-actions">${button('Готово','task-done',focus.id,'d-focus-done','Отметить ближайшее дело выполненным','check')}${button('Перенести','task-edit',focus.id,'d-focus-move','Перенести ближайшее дело','clock')}</div></div>`:empty('Нет запланированных дел.','task-add','Добавить дело'))+
       (late.length?`<button type="button" class="d-overdue" data-action="overdue"><span>${icon('clock')} Просрочено · ${late.length}</span>${icon('arrow')}</button>`:'')+
@@ -279,19 +292,37 @@ function createDemoModel(date = new Date()) {
       field('Тег (необязательно)','tag',c?.tag||'',{maxlength:35})+
       memo('Заметка','note',c?.note||''),c?'Сохранить':'Добавить'));
   }
+  function syncTaskFields(form){
+    if(!form||form.dataset.form!=='task')return;
+    const client=form.elements.namedItem('scope').value==='client';
+    const clientBlock=form.querySelector('.d-client-fields'),smsBlock=form.querySelector('.d-sms-fields');
+    clientBlock.hidden=!client;
+    clientBlock.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=!client;});
+    const enabled=client&&form.elements.namedItem('smsMode').value!=='off';
+    smsBlock.hidden=!enabled;
+    smsBlock.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=!enabled;});
+  }
   function taskForm(t,presetClient='',date=m.today){
-    if(!m.clients.length){notify('Сначала добавьте клиента.');clientForm();return;}
-    const opts=m.clients.map(c=>[c.id,c.name]);const cid=t?.client||presetClient||opts[0][0];
+    const opts=[['','Выберите клиента'],...m.clients.map(c=>[c.id,c.name])];const cid=t?.client||presetClient||'';
+    const scope=t?(t.client?'client':'personal'):(presetClient?'client':'personal');
+    const sms=t?.sms;
     openDialog(t?'Изменить дело':'Новое дело',formMarkup('task',t?.id,
-      field('Что нужно сделать','title',t?.title||'',{required:true,maxlength:100,placeholder:'Например, уточнить детали'})+
-      selector('Клиент','client',opts,cid)+
+      selector('Для кого','scope',[['personal','Для себя'],['client','Для клиента']],scope)+
+      field('Что нужно сделать','title',t?.title||'',{required:true,maxlength:100,placeholder:'Например, купить материалы'})+
       `<div class="d-two">${field('Дата','date',t?.date||date,{type:'date',required:true})}${field('Время','time',t?.time||'14:30',{type:'time',required:true})}</div>`+
+      '<div class="d-client-fields">'+selector('Клиент','client',opts,cid)+
+      selector('SMS-напоминание клиенту','smsMode',[['off','Не напоминать'],['manual','Отправить вручную'],['auto','Автоматически по времени']],sms?.mode||'off')+
+      '<div class="d-sms-fields"><p class="d-demo-note">Имитация SMS следующего обновления.</p>'+
+      `<div class="d-two">${field('Дата SMS','smsDate',sms?.date||t?.date||date,{type:'date',required:true})}${field('Время SMS','smsTime',sms?.time||'09:00',{type:'time',required:true})}</div>`+
+      memo('Текст SMS','smsText',sms?.text||'Здравствуйте! Напоминаю о нашей встрече.')+'</div></div>'+
       memo('Заметка','note',t?.note||''),t?'Сохранить':'Добавить'));
+    syncTaskFields(dialog.querySelector('form'));
   }
   function taskDetail(t){
     if(!t)return;
-    const c=m.clientById(t.client);
-    openDialog('Дело',`<div class="d-detail-time">${h(dayName(t.date))} · ${h(t.time)}</div><h3 class="d-detail-title">${h(t.title)}</h3><div class="d-detail-person">${avatar(c)}<strong>${h(c?.name)}</strong></div>${t.note?`<p class="d-detail-note">${h(t.note)}</p>`:''}<div class="d-detail-actions">${button(t.done?'Вернуть в дела':'Готово','task-done',t.id,'d-primary',t.done?'Вернуть дело в список':'Отметить дело выполненным','check')}${button('Изменить','task-edit',t.id,'d-secondary')}${button('Удалить','delete-task',t.id,'d-danger')}</div>`);
+    const c=m.clientById(t.client),sms=t.sms;
+    const smsDetails=c&&sms?`<div class="d-panel d-sms-preview"><h3>SMS-напоминание</h3><small>${sms.mode==='auto'?'Автоматически':'Вручную'} · ${h(dayName(sms.date))} · ${h(sms.time)}</small><p>${h(sms.text)}</p><p class="d-demo-note">${sms.result==='success'?'Имитация: отправка успешна.':sms.result==='error'?'Имитация: ошибка отправки.':'Ожидает демонстрационной отправки.'}</p><div class="d-action-row">${button('Проверить отправку','sms-test',t.id,'d-secondary')}${button('Проверить ошибку','sms-error',t.id,'d-secondary')}</div></div>`:'';
+    openDialog('Дело',`<div class="d-detail-time">${h(dayName(t.date))} · ${h(t.time)}</div><h3 class="d-detail-title">${h(t.title)}</h3><div class="d-detail-person">${c?avatar(c):icon('person')}<strong>${h(c?.name||'Для себя')}</strong></div>${t.note?`<p class="d-detail-note">${h(t.note)}</p>`:''}${smsDetails}<div class="d-detail-actions">${button(t.done?'Вернуть в дела':'Готово','task-done',t.id,'d-primary',t.done?'Вернуть дело в список':'Отметить дело выполненным','check')}${button('Изменить','task-edit',t.id,'d-secondary')}${button('Удалить','delete-task',t.id,'d-danger')}</div>`);
   }
   function serviceForm(s,clientId){
     const c=m.clientById(clientId);if(!c)return;
@@ -337,6 +368,7 @@ function createDemoModel(date = new Date()) {
       case 'task-for-client':taskForm(null,id);break;
       case 'task-edit':taskForm(m.taskById(id));break;
       case 'task-detail':taskDetail(m.taskById(id));break;
+      case 'sms-test':case 'sms-error':m.simulateSms(id,action==='sms-error');taskDetail(m.taskById(id));notify('SMS не отправлено: показан результат имитации.');break;
       case 'task-done':{const t=m.toggleTask(id);closeDialog();render();if(t)notify(t.done?'Дело выполнено.':'Дело возвращено в план.');break;}
       case 'delete-client':deleteDialog('client',id);break;
       case 'delete-task':deleteDialog('task',id);break;
@@ -371,6 +403,7 @@ function createDemoModel(date = new Date()) {
     }
   });
   dialog.addEventListener('change',event=>{
+    if(['scope','smsMode'].includes(event.target.name))syncTaskFields(event.target.form);
     if(event.target.name==='presetService'&&event.target.value){
       const p=m.prices.find(x=>x.id===event.target.value);
       if(!p)return;
