@@ -21,7 +21,7 @@ if (menuButton && nav) {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menuButton.getAttribute('aria-expanded') === 'true') setMenu(false, true);
   });
-  const wider = window.matchMedia('(min-width:901px)');
+  const wider = window.matchMedia('(min-width:981px)');
   const onWidth = event => { if (event.matches) setMenu(false); };
   if (typeof wider.addEventListener === 'function') wider.addEventListener('change', onWidth);
   else if (typeof wider.addListener === 'function') wider.addListener(onWidth);
