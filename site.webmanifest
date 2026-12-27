@@ -5,8 +5,8 @@
   "lang": "ru-RU",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f8f6f0",
-  "theme_color": "#3e56fd",
+  "background_color": "#f4f6fb",
+  "theme_color": "#3c4fe3",
   "icons": [
     {
       "src": "logo.svg",
