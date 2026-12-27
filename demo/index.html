@@ -12,7 +12,7 @@
 <script>(function(){var t="light";try{if(localStorage.getItem("mnemyra-theme")==="dark")t="dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="dark"?"#11141f":"#f4f6fb")})();</script>
 <link rel="icon" href="../favicon.ico">
 <link rel="stylesheet" href="../styles.css?v=demo-20261227">
-<link rel="stylesheet" href="demo.css?v=1">
+<link rel="stylesheet" href="demo.css?v=2">
 <script src="../script.js?v=demo-20261227" defer></script>
 <script src="demo.js?v=1" defer></script>
 </head><body>
@@ -26,16 +26,16 @@
       <h1>Попробуйте Mnemyra</h1>
       <p>Попробуйте на демонстрационных данных. Изменения не попадут в приложение.</p>
       <div class="demo-shortcuts" aria-label="Быстрые действия">
-        <button type="button" class="button button-primary" data-action="task-add"><span>Добавить дело</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="button button-quiet" data-action="task-add">Добавить дело</button>
         <button type="button" class="button button-quiet" data-action="client-add">Добавить клиента</button>
         <button type="button" class="button button-quiet" data-action="calendar">Открыть календарь</button>
+        <button type="button" class="button button-quiet" data-action="reset">Сбросить демо</button>
       </div>
-      <button type="button" class="demo-reset" data-action="reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 9a7 7 0 0 0-12-3L4 9m0 0V4m0 5h5m-4 6a7 7 0 0 0 12 3l3-3m0 0v5m0-5h-5"/></svg>Сбросить демо</button>
     </div>
     <div class="demo-stage">
       <section class="interactive-phone" aria-label="Интерактивная Mnemyra">
         <div class="demo-status" aria-hidden="true"><span>12:00</span><span>◠ ▰ &nbsp;▰</span></div>
-        <div id="demo-screen" class="demo-screen"><noscript><p>Для интерактивного демо включите JavaScript в браузере.</p></noscript></div>
+        <div id="demo-screen" class="demo-screen" tabindex="0" aria-label="Экран приложения"><noscript><p>Для интерактивного демо включите JavaScript в браузере.</p></noscript></div>
         <nav class="demo-tabs" id="demo-tabs" aria-label="Разделы Mnemyra"></nav>
         <div class="demo-toast" id="demo-toast" role="status" aria-live="polite"></div>
       </section>
