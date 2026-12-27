@@ -399,7 +399,7 @@ section[id] { scroll-margin-top: 20px }
 [data-theme="dark"] .site-header { background:#11141f }
 [data-theme="dark"] .brand-mark { background:#3c4fe3 }
 [data-theme="dark"] .nav-cta:hover,[data-theme="dark"] .theme-button:hover { background:#354475 }
-[data-theme="dark"] .menu-button,[data-theme="dark"].js .main-nav { background:var(--surface);border-color:var(--line) }
+[data-theme="dark"] .menu-button { background:var(--surface);border-color:var(--line) }
 [data-theme="dark"] .button-primary,[data-theme="dark"] .page-aside .button { background:#aeb8ff;color:#151a32;box-shadow:none }
 [data-theme="dark"] .button-primary:hover,[data-theme="dark"] .page-aside .button:hover { background:#cad1ff }
 [data-theme="dark"] .button-quiet { border-color:var(--line);color:var(--primary-dark) }
