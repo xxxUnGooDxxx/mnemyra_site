@@ -37,6 +37,11 @@ function createDemoModel(date = new Date()) {
     {id:'t5',client:'c1',title:'Напомнить о встрече',date:shift(today,1),time:'09:30',note:'',done:false},
     {id:'t6',client:'c2',title:'Предложить повтор услуги',date:shift(today,3),time:'11:00',note:'',done:false}
   ];
+  const templates=[
+    {id:'sms1',name:'Напоминание о встрече',text:'Здравствуйте, {имя}! Напоминаю: {дело} — {дата} в {время}.'},
+    {id:'sms2',name:'Подтверждение',text:'Здравствуйте, {имя}! Подтверждаю: {дело} — {дата} в {время}.'},
+    {id:'sms3',name:'Просьба перезвонить',text:'Здравствуйте, {имя}! Пожалуйста, перезвоните, когда будет удобно.'}
+  ];
   const prices = [
     {id:'p1',name:'Консультация',price:2500},
     {id:'p2',name:'Дополнительная работа',price:1200},
@@ -97,6 +102,18 @@ function createDemoModel(date = new Date()) {
     if(prior)Object.assign(prior,saved);else serviceHistory.push(saved);
     return saved;
   }
+  function saveTemplate(raw) {
+    const prior=raw.id?templates.find(t=>t.id===raw.id):null;
+    if(raw.id&&!prior)throw new Error('Шаблон не найден.');
+    const saved={id:prior?.id||id('sms'),name:notEmpty(raw.name,'Введите название шаблона — до 80 символов.',80),text:notEmpty(raw.text,'Введите текст шаблона — до 240 символов.',240)};
+    if(prior)Object.assign(prior,saved);else templates.push(saved);
+    return saved;
+  }
+  function smsPreview(text,t){
+    const c=clientById(t.client);
+    const values={'имя':c?.name||'','дата':validDate(t.date)?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'}).format(dateObject(t.date)):'','время':t.time||'','дело':t.title||''};
+    return String(text??'').replace(/\{(имя|дата|время|дело)\}/g,(_,key)=>values[key]);
+  }
   function savePrice(raw) {
     const prior=raw.id?prices.find(p=>p.id===raw.id):null;
     if(raw.id&&!prior)throw new Error('Услуга не найдена.');
@@ -130,7 +147,7 @@ function createDemoModel(date = new Date()) {
     t.done=!t.done;
     return t;
   }
-  return {today,clients,tasks,prices,serviceHistory,localDate,dateObject,shift,monthShift,weekStart,clientById,taskById,serviceById,allTasks,queue,overdue,focus,saveClient,saveTask,saveService,savePrice,deleteClient,simulateSms,deleteTask:k=>remove(tasks,k),deleteService:k=>remove(serviceHistory,k),deletePrice:k=>remove(prices,k),toggleTask};
+  return {today,clients,tasks,prices,templates,serviceHistory,localDate,dateObject,shift,monthShift,weekStart,clientById,taskById,serviceById,allTasks,queue,overdue,focus,saveClient,saveTask,saveService,savePrice,saveTemplate,smsPreview,deleteTemplate:k=>remove(templates,k),deleteClient,simulateSms,deleteTask:k=>remove(tasks,k),deleteService:k=>remove(serviceHistory,k),deletePrice:k=>remove(prices,k),toggleTask};
 }
 
 (function demoUI(createDemoModel,icons) {
@@ -252,6 +269,7 @@ function createDemoModel(date = new Date()) {
     const theme=document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';
     return heading('Настройки','')+
       `<div class="d-settings-group"><h3>Оформление</h3><div class="d-segment">${['light','dark'].map(x=>`<button type="button" data-action="theme" data-id="${x}" class="${theme===x?'active':''}" aria-pressed="${theme===x}">${x==='light'?'Светлая':'Тёмная'}</button>`).join('')}</div></div>
+      <button type="button" class="d-settings-row" data-action="templates">${icon('file')}<span><strong>Шаблоны SMS</strong><small>Готовые тексты напоминаний</small></span>${icon('arrow')}</button>
       <button type="button" class="d-settings-row" data-action="prices">${icon('wallet')}<span><strong>Услуги и цены</strong><small>Справочник услуг</small></span>${icon('arrow')}</button>
       <button type="button" class="d-settings-row" data-action="reset">${icon('repeat')}<span><strong>Сбросить демо</strong><small>Восстановить пример данных</small></span>${icon('arrow')}</button>`;
   }
@@ -260,11 +278,22 @@ function createDemoModel(date = new Date()) {
       `<div class="d-service-list">${m.prices.map(p=>`<button type="button" class="d-price-row" data-action="price-edit" data-id="${h(p.id)}"><strong>${h(p.name)}</strong><b>${h(money(p.price))}</b>${icon('arrow')}</button>`).join('')}</div>`+
       (m.prices.length?'':empty('Добавьте услугу в справочник.','price-add','Добавить услугу'));
   }
+  function templateList(){
+    return heading('Шаблоны SMS','Готовые тексты','template-add','Добавить шаблон','settings')+
+      (m.templates.length?`<div class="d-service-list">${m.templates.map(t=>`<button type="button" class="d-service-row" data-action="template-edit" data-id="${h(t.id)}"><span class="d-service-main"><strong>${h(t.name)}</strong>${icon('arrow')}</span><span class="d-template-text">${h(t.text)}</span></button>`).join('')}</div>`:empty('Добавьте свой первый шаблон.','template-add','Добавить шаблон'));
+  }
+  function templateForm(t){
+    openDialog(t?'Изменить шаблон':'Новый шаблон',formMarkup('template',t?.id,
+      field('Название шаблона','name',t?.name||'',{required:true,maxlength:80})+
+      memo('Текст SMS','text',t?.text||'')+
+      '<p class="d-demo-note">Подстановки: {имя}, {дата}, {время}, {дело}. При выборе шаблона текст можно изменить.</p>',
+      'Сохранить',t?button('Удалить шаблон','delete-template',t.id,'d-danger'):''));
+  }
   function render(){
-    const screens={home,people,client:clientView,calendar:calendarView,settings,prices,overdue:overdueView,birthdays};
+    const screens={home,people,client:clientView,calendar:calendarView,settings,prices,templates:templateList,overdue:overdueView,birthdays};
     screen.innerHTML=(screens[view]||home)();
     screen.scrollTop=0;
-    const active=['client'].includes(view)?'people':['overdue','birthdays'].includes(view)?'home':view==='prices'?'settings':view;
+    const active=['client'].includes(view)?'people':['overdue','birthdays'].includes(view)?'home':['prices','templates'].includes(view)?'settings':view;
     tabs.innerHTML=[['home','home','Главная'],['people','person','Люди'],['calendar','calendar','Дела'],['settings','settings','Настройки']].map(([route,svg,label])=>`<button type="button" data-action="${route}" class="${route===active?'active':''}"${route===active?' aria-current="page"':''}>${icon(svg)}<span>${label}</span></button>`).join('');
   }
   const field=(label,name,value='',options={})=>`<label class="d-field"><span>${h(label)}</span><input name="${name}" type="${options.type||'text'}" value="${h(value)}" ${options.required?'required':''}${options.maxlength?' maxlength="'+options.maxlength+'"':''}${options.min!==undefined?' min="'+h(options.min)+'"':''}${options.max!==undefined?' max="'+h(options.max)+'"':''}${options.step?' step="'+h(options.step)+'"':''}${options.placeholder?' placeholder="'+h(options.placeholder)+'"':''}></label>`;
@@ -301,6 +330,13 @@ function createDemoModel(date = new Date()) {
     const enabled=client&&form.elements.namedItem('smsMode').value!=='off';
     smsBlock.hidden=!enabled;
     smsBlock.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=!enabled;});
+    updateSmsPreview(form);
+  }
+  function updateSmsPreview(form){
+    if(!form||form.dataset.form!=='task')return;
+    const out=form.querySelector('.d-sms-rendered');
+    const f=form.elements;
+    if(out)out.textContent=m.smsPreview(f.namedItem('smsText').value,{client:f.namedItem('client').value,title:f.namedItem('title').value,date:f.namedItem('date').value,time:f.namedItem('time').value});
   }
   function taskForm(t,presetClient='',date=m.today){
     const opts=[['','Выберите клиента'],...m.clients.map(c=>[c.id,c.name])];const cid=t?.client||presetClient||'';
@@ -314,14 +350,15 @@ function createDemoModel(date = new Date()) {
       selector('SMS-напоминание клиенту','smsMode',[['off','Не напоминать'],['manual','Отправить вручную'],['auto','Автоматически по времени']],sms?.mode||'off')+
       '<div class="d-sms-fields"><p class="d-demo-note">Имитация SMS следующего обновления.</p>'+
       `<div class="d-two">${field('Дата SMS','smsDate',sms?.date||t?.date||date,{type:'date',required:true})}${field('Время SMS','smsTime',sms?.time||'09:00',{type:'time',required:true})}</div>`+
-      memo('Текст SMS','smsText',sms?.text||'Здравствуйте! Напоминаю о нашей встрече.')+'</div></div>'+
+      selector('Шаблон SMS','smsTemplate',[['','Выберите шаблон или напишите свой'],...m.templates.map(t=>[t.id,t.name])],'',false)+
+      memo('Текст SMS','smsText',sms?.text||'Здравствуйте! Напоминаю о нашей встрече.')+'<p class="d-demo-note">Подстановки: {имя}, {дата}, {время}, {дело}.</p><div class="d-sms-render-box"><small>Предпросмотр SMS</small><p class="d-sms-rendered" aria-live="polite"></p></div><p class="d-demo-note">Управление шаблонами: Настройки → Шаблоны SMS.</p></div></div>'+
       memo('Заметка','note',t?.note||''),t?'Сохранить':'Добавить'));
     syncTaskFields(dialog.querySelector('form'));
   }
   function taskDetail(t){
     if(!t)return;
     const c=m.clientById(t.client),sms=t.sms;
-    const smsDetails=c&&sms?`<div class="d-panel d-sms-preview"><h3>SMS-напоминание</h3><small>${sms.mode==='auto'?'Автоматически':'Вручную'} · ${h(dayName(sms.date))} · ${h(sms.time)}</small><p>${h(sms.text)}</p><p class="d-demo-note">${sms.result==='success'?'Имитация: отправка успешна.':sms.result==='error'?'Имитация: ошибка отправки.':'Ожидает демонстрационной отправки.'}</p><div class="d-action-row">${button('Проверить отправку','sms-test',t.id,'d-secondary')}${button('Проверить ошибку','sms-error',t.id,'d-secondary')}</div></div>`:'';
+    const smsDetails=c&&sms?`<div class="d-panel d-sms-preview"><h3>SMS-напоминание</h3><small>${sms.mode==='auto'?'Автоматически':'Вручную'} · ${h(dayName(sms.date))} · ${h(sms.time)}</small><p>${h(m.smsPreview(sms.text,t))}</p><p class="d-demo-note">${sms.result==='success'?'Имитация: отправка успешна.':sms.result==='error'?'Имитация: ошибка отправки.':'Ожидает демонстрационной отправки.'}</p><div class="d-action-row">${button('Проверить отправку','sms-test',t.id,'d-secondary')}${button('Проверить ошибку','sms-error',t.id,'d-secondary')}</div></div>`:'';
     openDialog('Дело',`<div class="d-detail-time">${h(dayName(t.date))} · ${h(t.time)}</div><h3 class="d-detail-title">${h(t.title)}</h3><div class="d-detail-person">${c?avatar(c):icon('person')}<strong>${h(c?.name||'Для себя')}</strong></div>${t.note?`<p class="d-detail-note">${h(t.note)}</p>`:''}${smsDetails}<div class="d-detail-actions">${button(t.done?'Вернуть в дела':'Готово','task-done',t.id,'d-primary',t.done?'Вернуть дело в список':'Отметить дело выполненным','check')}${button('Изменить','task-edit',t.id,'d-secondary')}${button('Удалить','delete-task',t.id,'d-danger')}</div>`);
   }
   function serviceForm(s,clientId){
@@ -345,6 +382,7 @@ function createDemoModel(date = new Date()) {
     if(kind==='client'){const c=m.clientById(id);if(!c)return;what='клиента «'+c.name+'»';extra=' Его дела и история услуг тоже будут удалены из демо.';}
     if(kind==='service')what='эту услугу';
     if(kind==='price')what='эту услугу из справочника';
+    if(kind==='template')what='этот шаблон SMS';
     pending={kind,id};
     openDialog('Удалить?',`<p class="d-detail-note">Удалить ${h(what)}?${h(extra)}</p><div class="d-detail-actions">${button('Удалить','confirm-delete','','d-danger')}${button('Отмена','close','','d-secondary')}</div>`);
   }
@@ -359,7 +397,7 @@ function createDemoModel(date = new Date()) {
     if(!b||!main.contains(b))return;
     const action=b.dataset.action,id=b.dataset.id;
     switch(action){
-      case 'home':case 'people':case 'calendar':case 'settings':case 'prices':case 'overdue':case 'birthdays':go(action);break;
+      case 'home':case 'people':case 'calendar':case 'settings':case 'prices':case 'templates':case 'overdue':case 'birthdays':go(action);break;
       case 'client':go('client',{client:id});break;
       case 'client-add':clientForm();break;
       case 'client-edit':clientForm(m.clientById(id));break;
@@ -374,6 +412,7 @@ function createDemoModel(date = new Date()) {
       case 'delete-task':deleteDialog('task',id);break;
       case 'delete-service':deleteDialog('service',id);break;
       case 'delete-price':deleteDialog('price',id);break;
+      case 'delete-template':deleteDialog('template',id);break;
       case 'confirm-delete':{
         if(!pending)break;
         const {kind,id:key}=pending;
@@ -381,6 +420,7 @@ function createDemoModel(date = new Date()) {
         if(kind==='task')m.deleteTask(key);
         if(kind==='service')m.deleteService(key);
         if(kind==='price')m.deletePrice(key);
+        if(kind==='template')m.deleteTemplate(key);
         closeDialog();render();notify('Удалено из демо.');break;
       }
       case 'calendar-mode':calendarMode=id;render();break;
@@ -390,6 +430,8 @@ function createDemoModel(date = new Date()) {
       case 'today':selected=m.today;render();break;
       case 'service-add':serviceForm(null,id);break;
       case 'service-edit':{const s=m.serviceById(id);if(s)serviceForm(s,s.client);break;}
+      case 'template-add':templateForm();break;
+      case 'template-edit':templateForm(m.templates.find(t=>t.id===id));break;
       case 'price-add':priceForm();break;
       case 'price-edit':priceForm(m.prices.find(p=>p.id===id));break;
       case 'theme':{if(typeof syncTheme==='function')syncTheme(id,true);render();break;}
@@ -398,12 +440,15 @@ function createDemoModel(date = new Date()) {
     }
   });
   main.addEventListener('input',event=>{
+    if(event.target.form?.dataset.form==='task')updateSmsPreview(event.target.form);
     if(event.target.id==='demo-search'){
       query=event.target.value;const list=document.getElementById('demo-people-list');if(list)list.innerHTML=peopleList();
     }
   });
   dialog.addEventListener('change',event=>{
     if(['scope','smsMode'].includes(event.target.name))syncTaskFields(event.target.form);
+    if(event.target.name==='smsTemplate'&&event.target.value){const t=m.templates.find(x=>x.id===event.target.value);if(t){event.target.form.elements.namedItem('smsText').value=t.text;updateSmsPreview(event.target.form);}}
+    if(event.target.form?.dataset.form==='task')updateSmsPreview(event.target.form);
     if(event.target.name==='presetService'&&event.target.value){
       const p=m.prices.find(x=>x.id===event.target.value);
       if(!p)return;
@@ -419,6 +464,7 @@ function createDemoModel(date = new Date()) {
       if(form.dataset.form==='client'){const c=m.saveClient(raw);closeDialog();go('client',{client:c.id});notify('Клиент сохранён.');}
       if(form.dataset.form==='task'){const t=m.saveTask(raw);closeDialog();if(view==='calendar')selected=t.date;render();notify('Дело сохранено.');}
       if(form.dataset.form==='service'){m.saveService(raw);closeDialog();render();notify('Услуга сохранена.');}
+      if(form.dataset.form==='template'){m.saveTemplate(raw);closeDialog();render();notify('Шаблон сохранён.');}
       if(form.dataset.form==='price'){m.savePrice(raw);closeDialog();render();notify('Цена сохранена.');}
     }catch(error){form.querySelector('.d-form-error').textContent=error.message||'Проверьте данные.';}
   });
