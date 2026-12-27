@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Демо Mnemyra — попробуйте личную CRM в браузере</title>
+<meta name="description" content="Попробуйте клиентскую базу Mnemyra в интерактивном демо: добавьте клиента, запланируйте дело, посмотрите календарь и историю услуг на демонстрационных данных.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://mnemyra.ru/demo/">
+<meta property="og:type" content="website"><meta property="og:locale" content="ru_RU">
+<meta property="og:title" content="Интерактивное демо Mnemyra"><meta property="og:description" content="Попробуйте клиентскую базу, дела, календарь и историю услуг в браузере.">
+<meta property="og:image" content="https://mnemyra.ru/og-image.png"><meta property="og:url" content="https://mnemyra.ru/demo/">
+<meta name="theme-color" content="#f4f6fb"><meta name="color-scheme" content="light dark">
+<script>(function(){var t="light";try{if(localStorage.getItem("mnemyra-theme")==="dark")t="dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="dark"?"#11141f":"#f4f6fb")})();</script>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="../styles.css?v=demo-20261227">
+<link rel="stylesheet" href="demo.css?v=1">
+<script src="../script.js?v=demo-20261227" defer></script>
+<script src="demo.js?v=1" defer></script>
+</head><body>
+<header class="site-header"><div class="nav-inner wrap">
+<a class="brand" href="../" aria-label="Mnemyra — на главную"><span class="brand-mark"><img src="../logo.svg" alt="" width="34" height="34"></span><span>Mnemyra</span></a>
+<nav class="main-nav" id="main-nav" aria-label="Основная навигация"><a href="../#possibilities">Возможности</a><a href="./" aria-current="page">Демо</a><a href="../#privacy">Приватность</a><a href="../#for-whom">Для кого</a><a href="../#guides">Решения</a></nav>
+<div class="nav-actions"><button type="button" class="theme-button" aria-label="Тёмная тема" title="Тёмная тема"><svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 14.5A8.6 8.6 0 0 1 9.5 3.8 8.5 8.5 0 1 0 20.2 14.5Z"/></svg><svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2m0 15v2M2.5 12h2m15 0h2M5.28 5.28l1.42 1.42m10.6 10.6 1.42 1.42m0-13.44L17.3 6.7M6.7 17.3l-1.42 1.42"/></svg></button><a class="nav-cta" href="https://www.rustore.ru/catalog/app/ru.prozvonki.mnemyra"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Скачать</span></a><button type="button" class="menu-button" aria-label="Открыть меню" aria-expanded="false" aria-controls="main-nav"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button></div></div></header>
+<main class="demo-main wrap" id="demo-main">
+  <div class="demo-layout">
+    <div class="demo-intro">
+      <h1>Попробуйте Mnemyra</h1>
+      <p>Попробуйте на демонстрационных данных. Изменения не попадут в приложение.</p>
+      <div class="demo-shortcuts" aria-label="Быстрые действия">
+        <button type="button" class="button button-primary" data-action="task-add"><span>Добавить дело</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="button button-quiet" data-action="client-add">Добавить клиента</button>
+        <button type="button" class="button button-quiet" data-action="calendar">Открыть календарь</button>
+      </div>
+      <button type="button" class="demo-reset" data-action="reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 9a7 7 0 0 0-12-3L4 9m0 0V4m0 5h5m-4 6a7 7 0 0 0 12 3l3-3m0 0v5m0-5h-5"/></svg>Сбросить демо</button>
+    </div>
+    <div class="demo-stage">
+      <section class="interactive-phone" aria-label="Интерактивная Mnemyra">
+        <div class="demo-status" aria-hidden="true"><span>12:00</span><span>◠ ▰ &nbsp;▰</span></div>
+        <div id="demo-screen" class="demo-screen"><noscript><p>Для интерактивного демо включите JavaScript в браузере.</p></noscript></div>
+        <nav class="demo-tabs" id="demo-tabs" aria-label="Разделы Mnemyra"></nav>
+        <div class="demo-toast" id="demo-toast" role="status" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+  <dialog class="demo-dialog" id="demo-dialog" aria-labelledby="demo-dialog-title"></dialog>
+</main>
+<footer class="footer wrap landing-footer"><a class="brand" href="../" aria-label="Mnemyra — на главную"><span class="brand-mark"><img src="../logo.svg" alt="" width="34" height="34"></span><span>Mnemyra</span></a><p>Личная CRM для самостоятельных специалистов.</p><div class="footer-links"><a href="../#privacy">Конфиденциальность</a><a href="../#guides">Решения</a><span>© 2026 Mnemyra</span></div></footer>
+</body></html>
