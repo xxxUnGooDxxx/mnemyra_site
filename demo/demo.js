@@ -75,14 +75,26 @@ function createDemoModel(date = new Date()) {
     if(prior) Object.assign(prior,saved); else clients.push(saved);
     return saved;
   }
+  function smsSchedule(date,time,amount,unit) {
+    if(!validDate(date)||!validTime(time))throw new Error('Укажите дату и время дела.');
+    const n=Number(amount),minutes=unit==='hours'?n*60:unit==='minutes'?n:NaN;
+    if(!Number.isInteger(minutes)||minutes<1||minutes>525600)throw new Error('Укажите интервал от 1 минуты до 365 дней.');
+    const d=new Date(date+'T'+time+':00');
+    d.setMinutes(d.getMinutes()-minutes);
+    const dateValue=localDate(d),timeValue=[String(d.getHours()).padStart(2,'0'),String(d.getMinutes()).padStart(2,'0')].join(':');
+    if(dateValue+'T'+timeValue<=today+'T12:00')throw new Error('Время SMS уже прошло. Уменьшите интервал или перенесите дело.');
+    return {date:dateValue,time:timeValue,minutes};
+  }
   function saveTask(raw) {
     const personal=raw.scope==='personal';
     if(!personal&&!clientById(raw.client)) throw new Error('Выберите клиента.');
     const mode=personal?'off':(raw.smsMode||'off');
     if(!['off','manual','auto'].includes(mode)) throw new Error('Выберите способ напоминания.');
-    if(mode!=='off'&&(!validDate(raw.smsDate)||!validTime(raw.smsTime))) throw new Error('Укажите дату и время SMS.');
-    if(mode!=='off'&&(raw.smsDate+'T'+raw.smsTime>raw.date+'T'+raw.time)) throw new Error('Напоминание должно быть до дела.');
-    const sms=mode==='off'?null:{mode,date:raw.smsDate,time:raw.smsTime,text:notEmpty(raw.smsText,'Введите текст SMS — до 240 символов.',240),result:null};
+    const interval=raw.smsInterval==='custom'?'custom':String(raw.smsInterval||'60');
+    if(!['60','1440','2160','custom'].includes(interval))throw new Error('Выберите интервал SMS.');
+    const amount=interval==='custom'?raw.smsAmount:Number(interval),unit=interval==='custom'?raw.smsUnit:'minutes';
+    const schedule=mode==='off'?null:smsSchedule(raw.date,raw.time,amount,unit);
+    const sms=mode==='off'?null:{mode,...schedule,interval,amount:Number(amount),unit,text:notEmpty(raw.smsText,'Введите текст SMS — до 240 символов.',240),result:null};
     const prior=raw.id?taskById(raw.id):null;
     if(raw.id&&!prior)throw new Error('Дело не найдено.');
     if(!validDate(raw.date)||!validTime(raw.time))throw new Error('Укажите корректные дату и время.');
@@ -147,7 +159,7 @@ function createDemoModel(date = new Date()) {
     t.done=!t.done;
     return t;
   }
-  return {today,clients,tasks,prices,templates,serviceHistory,localDate,dateObject,shift,monthShift,weekStart,clientById,taskById,serviceById,allTasks,queue,overdue,focus,saveClient,saveTask,saveService,savePrice,saveTemplate,smsPreview,deleteTemplate:k=>remove(templates,k),deleteClient,simulateSms,deleteTask:k=>remove(tasks,k),deleteService:k=>remove(serviceHistory,k),deletePrice:k=>remove(prices,k),toggleTask};
+  return {today,clients,tasks,prices,templates,serviceHistory,localDate,dateObject,shift,monthShift,weekStart,clientById,taskById,serviceById,allTasks,queue,overdue,focus,saveClient,saveTask,saveService,savePrice,saveTemplate,smsPreview,smsSchedule,deleteTemplate:k=>remove(templates,k),deleteClient,simulateSms,deleteTask:k=>remove(tasks,k),deleteService:k=>remove(serviceHistory,k),deletePrice:k=>remove(prices,k),toggleTask};
 }
 
 (function demoUI(createDemoModel,icons) {
@@ -330,13 +342,27 @@ function createDemoModel(date = new Date()) {
     const enabled=client&&form.elements.namedItem('smsMode').value!=='off';
     smsBlock.hidden=!enabled;
     smsBlock.querySelectorAll('input,select,textarea').forEach(el=>{el.disabled=!enabled;});
+    syncSmsInterval(form);
     updateSmsPreview(form);
+  }
+  function syncSmsInterval(form){
+    if(!form||form.dataset.form!=='task')return;
+    const f=form.elements,custom=form.querySelector('.d-sms-custom');
+    const shown=!f.namedItem('smsInterval').disabled&&f.namedItem('smsInterval').value==='custom';
+    custom.hidden=!shown;
+    custom.querySelectorAll('input,select').forEach(el=>{el.disabled=!shown;});
   }
   function updateSmsPreview(form){
     if(!form||form.dataset.form!=='task')return;
     const out=form.querySelector('.d-sms-rendered');
     const f=form.elements;
     if(out)out.textContent=m.smsPreview(f.namedItem('smsText').value,{client:f.namedItem('client').value,title:f.namedItem('title').value,date:f.namedItem('date').value,time:f.namedItem('time').value});
+    const when=form.querySelector('.d-sms-schedule');
+    if(when&&!f.namedItem('smsInterval').disabled){
+      const interval=f.namedItem('smsInterval').value,amount=interval==='custom'?f.namedItem('smsAmount').value:interval,unit=interval==='custom'?f.namedItem('smsUnit').value:'minutes';
+      try{const s=m.smsSchedule(f.namedItem('date').value,f.namedItem('time').value,amount,unit);when.textContent='SMS: '+dayName(s.date)+' в '+s.time;when.classList.remove('invalid');}
+      catch(e){when.textContent=e.message;when.classList.add('invalid');}
+    }
   }
   function taskForm(t,presetClient='',date=m.today){
     const opts=[['','Выберите клиента'],...m.clients.map(c=>[c.id,c.name])];const cid=t?.client||presetClient||'';
@@ -349,7 +375,9 @@ function createDemoModel(date = new Date()) {
       '<div class="d-client-fields">'+selector('Клиент','client',opts,cid)+
       selector('SMS-напоминание клиенту','smsMode',[['off','Не напоминать'],['manual','Отправить вручную'],['auto','Автоматически по времени']],sms?.mode||'off')+
       '<div class="d-sms-fields"><p class="d-demo-note">Имитация SMS следующего обновления.</p>'+
-      `<div class="d-two">${field('Дата SMS','smsDate',sms?.date||t?.date||date,{type:'date',required:true})}${field('Время SMS','smsTime',sms?.time||'09:00',{type:'time',required:true})}</div>`+
+      selector('Напомнить за','smsInterval',[['60','1 час'],['1440','24 часа'],['2160','36 часов'],['custom','Свой интервал']],sms?.interval||'60')+
+      `<div class="d-two d-sms-custom">${field('Количество','smsAmount',sms?.interval==='custom'?sms.amount:1,{type:'number',required:true,min:1,step:1})}${selector('Единицы','smsUnit',[['hours','Часов'],['minutes','Минут']],sms?.interval==='custom'?sms.unit:'hours')}</div>`+
+      '<p class="d-sms-schedule" aria-live="polite"></p>'+
       selector('Шаблон SMS','smsTemplate',[['','Выберите шаблон или напишите свой'],...m.templates.map(t=>[t.id,t.name])],'',false)+
       memo('Текст SMS','smsText',sms?.text||'Здравствуйте! Напоминаю о нашей встрече.')+'<p class="d-demo-note">Подстановки: {имя}, {дата}, {время}, {дело}.</p><div class="d-sms-render-box"><small>Предпросмотр SMS</small><p class="d-sms-rendered" aria-live="polite"></p></div><p class="d-demo-note">Управление шаблонами: Настройки → Шаблоны SMS.</p></div></div>'+
       memo('Заметка','note',t?.note||''),t?'Сохранить':'Добавить'));
@@ -447,6 +475,7 @@ function createDemoModel(date = new Date()) {
   });
   dialog.addEventListener('change',event=>{
     if(['scope','smsMode'].includes(event.target.name))syncTaskFields(event.target.form);
+    if(event.target.name==='smsInterval')syncSmsInterval(event.target.form);
     if(event.target.name==='smsTemplate'&&event.target.value){const t=m.templates.find(x=>x.id===event.target.value);if(t){event.target.form.elements.namedItem('smsText').value=t.text;updateSmsPreview(event.target.form);}}
     if(event.target.form?.dataset.form==='task')updateSmsPreview(event.target.form);
     if(event.target.name==='presetService'&&event.target.value){
